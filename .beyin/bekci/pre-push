@@ -1,0 +1,124 @@
+#!/usr/bin/python3 -I
+"""Atlas bekçisi git pre-push kancası.
+
+Git `$1` uzak adını, `$2` gerçek push URL'sini verir (pushInsteadOf yeniden
+yazımından sonra). URL kendi dizindeki izinli-uzaklar.txt ile karşılaştırılır;
+yerel yollar serbesttir. Kendi hatasında fail-closed davranır (çıkış 1).
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+IZINLI_DOSYA = Path(os.path.realpath(__file__)).parent / "izinli-uzaklar.txt"
+GIT = "/usr/bin/git"
+
+MESAJ = (
+    "Atlas bekçisi: {url} izinli uzaklar listesinde değil. Deniz onaylıyorsa "
+    "kendisi `! git push --no-verify ...` ile gönderir."
+)
+ZORLA_MESAJ = (
+    "Atlas bekçisi: {ref} için zorla push ya da silme engellendi. Deniz onaylıyorsa "
+    "kendisi `! git push --no-verify ...` ile yapar."
+)
+
+
+def _normalize(url: str) -> str:
+    """bekci.py `_url_normalize` ile aynı kurallar; ayrıca scp biçimi https'e çevrilir."""
+    u = url.strip().lower()
+    if "://" not in u and not u.startswith("/"):
+        iki = u.find(":")
+        if iki != -1 and "/" not in u[:iki]:
+            host = u[:iki]
+            yol = u[iki + 1:]
+            if "@" in host:
+                host = host.split("@", 1)[1]
+            u = "https://" + host + "/" + yol.lstrip("/")
+    while u.endswith("/"):
+        u = u[:-1]
+    if u.endswith(".git"):
+        u = u[:-4]
+    return u
+
+
+def _yerel(url: str) -> bool:
+    """Şema yok ve `host:` biçimi değilse ya da `file://` ise yerel (serbest)."""
+    u = url.strip().lower()
+    if u.startswith("file://"):
+        return True
+    if "://" in u:
+        return False
+    iki = u.find(":")
+    if iki == -1:
+        return True
+    return u.startswith("/") or "/" in u[:iki]
+
+
+def _izinli() -> set[str]:
+    sonuc: set[str] = set()
+    for satir in IZINLI_DOSYA.read_text(encoding="utf-8").splitlines():
+        satir = satir.strip()
+        if not satir or satir.startswith("#"):
+            continue
+        sonuc.add(_normalize(satir))
+    return sonuc
+
+
+def _sifir(sha: str) -> bool:
+    return bool(sha) and set(sha) == {"0"}
+
+
+def _ata(uzak_sha: str, yerel_sha: str) -> bool:
+    """`uzak_sha` yerel geçmişin atası mı (fast-forward). Nesne yoksa/hatalıysa False."""
+    try:
+        s = subprocess.run([GIT, "merge-base", "--is-ancestor", uzak_sha, yerel_sha],
+                           capture_output=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return s.returncode == 0
+
+
+def _refleri_denetle() -> bool:
+    """İzinli uzakta zorla push/dal silme var mı. Engellenen varsa stderr'e yazar ve False döner."""
+    for satir in sys.stdin:
+        parca = satir.split()
+        if len(parca) < 4:
+            continue
+        yerel_sha, uzak_ref, uzak_sha = parca[1], parca[2], parca[3]
+        if _sifir(yerel_sha):
+            sys.stderr.write(ZORLA_MESAJ.format(ref=uzak_ref) + "\n")
+            return False
+        if not _sifir(uzak_sha) and not _ata(uzak_sha, yerel_sha):
+            sys.stderr.write(ZORLA_MESAJ.format(ref=uzak_ref) + "\n")
+            return False
+    return True
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) < 3:
+        sys.stderr.write("Atlas bekçisi: pre-push argümanları eksik\n")
+        return 1
+    url = argv[2]
+    if not url:
+        sys.stderr.write("Atlas bekçisi: push URL'si boş\n")
+        return 1
+    if _yerel(url):
+        return 0
+    if _normalize(url) in _izinli():
+        if not _refleri_denetle():
+            return 1
+        return 0
+    sys.stderr.write(MESAJ.format(url=url) + "\n")
+    return 1
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main(sys.argv))
+    except SystemExit:
+        raise
+    except Exception as exc:  # fail-closed
+        sys.stderr.write(f"Atlas bekçisi: pre-push iç hatası: {type(exc).__name__}\n")
+        raise SystemExit(1)

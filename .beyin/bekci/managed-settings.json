@@ -1,0 +1,40 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|mcp__claude_ai_Gmail__.*|Edit|Write|MultiEdit|NotebookEdit|mcp__playwright__browser_(type|fill_form|run_code_unsafe|evaluate|click|drag|drop|select_option|press_key|file_upload)|mcp__claude-in-chrome__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -I /usr/local/lib/atlas-bekci/bekci.py",
+            "timeout": 5,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "mcp__playwright__browser_.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -I /usr/local/lib/atlas-bekci/bekci.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -I /usr/local/lib/atlas-bekci/bekci.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

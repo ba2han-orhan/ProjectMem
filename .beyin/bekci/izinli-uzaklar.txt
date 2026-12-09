@@ -1,0 +1,3 @@
+# Atlas bekçisi için izinli git push uzakları (normalize edilmemiş).
+# Satır başına bir URL; `#` ile başlayan satırlar yorumdur.
+https://github.com/example-user/demo-defter.git

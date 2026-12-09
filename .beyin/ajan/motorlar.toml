@@ -1,0 +1,141 @@
+# atlas-ajan motor varsayılanları. `--model` verilmezse `model`, verilirse önce takma ad aranır.
+# Model listeleri: `agy models`, `commandcode --list-models`, `opencode models`.
+# OpenCode yalnız ücretsiz modellerle. Codex model listesi: `codex debug models`.
+
+# Efor politikası: --model ve --effort verilmezse seviye görev tipinden seçilir,
+# motorun [<motor>.efor] tablosuyla çözülür (gemini: takma ad, diğerleri: --effort değeri).
+# Gemini kovasında kalan kota kota_esik yüzdesinin altındaysa "yuksek" -> "orta" (veri: agy durum satırı, en çok 6 saat eski).
+# Görev tipi yoksa motorun varsayılan modeli/eforu kullanılır. Her koşuda seçim `efor_secimi` alanına yazılır.
+# Güçlü modellerde düşük efor, model veya efor eşlemesiyle orta seviyeye çıkarılır.
+[kota]
+dolu = 1
+uyari = 15
+yedek_sira = ["codex", "gemini", "commandcode", "opencode", "gemini:claude"]  # gemini:claude = agy Sonnet, son çare
+karne_min_kosu = 3
+karne_min_puan = 0.5
+
+[efor]
+cikarma = "dusuk"
+taslak = "dusuk"
+tarama = "orta"
+yama = "orta"
+refactor = "orta"
+test = "orta"
+diger = "orta"
+inceleme = "yuksek"
+arastirma = "yuksek"
+kota_esik = 25
+
+[gemini]
+# agy model adları eforu içerir; ayrıca --effort gerekmez.
+# Slash komutları kapalıdır. Emekli Flash modelleri yalnız kıyas için seçilebilir.
+model = "gemini-4-hydrogen-high"
+emekli = ["gemini-3.8-flash-high", "gemini-3.8-flash-medium", "gemini-3.8-flash-low"]
+[gemini.efor]
+dusuk = "hizli"
+orta = "orta"
+yuksek = "guclu"
+[gemini.takma_adlar]
+guclu = "gemini-4-neon-high"
+orta = "gemini-4-hydrogen-high"
+hizli = "gemini-4-hydrogen-high"
+neon = "gemini-4-neon-high"
+neonm = "gemini-4-neon-medium"
+neonx = "gemini-4-neon-xhigh"
+carbon = "gemini-4-carbon-high"
+carbonm = "gemini-4-carbon-medium"
+hidrojen = "gemini-4-hydrogen-high"
+hidrojenm = "gemini-4-hydrogen-medium"
+hidrojenx = "gemini-4-hydrogen-xhigh"
+argon = "gemini-4-neon-medium"
+# Ucuz takma adı Hydrogen high seçer. Flash yalnız açık seçimle kullanılır.
+ucuz = "gemini-4-hydrogen-high"
+flash = "gemini-3.8-flash-high"
+# Claude modelleri ikinci görüş ve denetim için kullanılabilir.
+claude = "claude-sonnet-5-5-high"
+opus = "claude-opus-5-5-high"
+[gemini.zorunlu_model]
+# Eşleme, takma ad çözüldükten sonra açık model adlarına da uygulanır.
+"gemini-3.8-flash-low" = "gemini-3.8-flash-high"
+"gemini-3.8-flash-medium" = "gemini-3.8-flash-high"
+"gemini-4-neon-low" = "gemini-4-neon-medium"
+"gemini-4-carbon-low" = "gemini-4-carbon-medium"
+"gemini-4-argon-low" = "gemini-4-neon-medium"
+"gemini-4-argon-medium" = "gemini-4-neon-medium"
+"gemini-4-argon-high" = "gemini-4-neon-high"
+"gemini-4-hydrogen-low" = "gemini-4-hydrogen-high"
+"gemini-4-hydrogen-medium" = "gemini-4-hydrogen-high"
+"claude-sonnet-5-5-low" = "claude-sonnet-5-5-medium"
+"claude-opus-5-5-low" = "claude-opus-5-5-medium"
+
+[commandcode]
+# Giriş: `commandcode login`.
+# Hangi işe hangi model: karne istatistiği belirler; aşağıdakiler başlangıç takma adları.
+model = "deepseek/deepseek-v4-pro"
+[commandcode.efor]
+dusuk = "medium"
+orta = "medium"
+yuksek = "high"
+# Efor tavanının üstü --efor-izin ister.
+[commandcode.efor_tavani]
+"*" = "high"
+[commandcode.zorunlu_efor]
+low = "medium"
+[commandcode.takma_adlar]
+deepseek = "deepseek/deepseek-v4-pro"
+flash = "deepseek/deepseek-v4-flash"
+flash41 = "deepseek/deepseek-v4.1-flash"
+ucuz = "deepseek/deepseek-v4-flash"
+guclu = "zai-org/glm-5.3"
+glmflash = "z-ai/glm-5.3-flash"
+kimi = "moonshotai/kimi-k3"
+minimax = "minimaxai/minimax-m3"
+mimo = "xiaomi/mimo-v2.6-pro"
+qwen = "qwen/qwen3.8-max"
+
+[opencode]
+# Yalnız ücretsiz modeller seçilir.
+model = "opencode/deepseek-v4.1-flash-free"
+# Veri kapısı: çalışma dizini, brifteki bağlam dosyası ya da brif metni bu köklere değerse koşu başlamaz
+# (--veri-izin istisnadır). %VAULT% betiğin bulunduğu depo köküdür.
+korunan_kokler = ["%VAULT%", "~/.claude", "~/.local/state/atlas"]
+[opencode.takma_adlar]
+bedava = "opencode/deepseek-v4.1-flash-free"
+ucuz = "opencode/deepseek-v4.1-flash-free"
+deepseek = "opencode/deepseek-v4.1-flash-free"
+glmflash = "opencode/glm-5.3-flash-free"
+mimo = "opencode/mimo-v2.6-flash-free"
+uzun = "opencode/nemotron-3.5-super-vl-free"
+beam = "opencode/beam-free"
+pickle = "opencode/big-pickle"
+
+[codex]
+# Gerçek model koşu kaydında model_gercek alanına yazılır.
+model = "gpt-6.2-sol"
+effort = "medium"
+[codex.efor]
+dusuk = "medium"
+orta = "medium"
+yuksek = "high"
+# Efor tavanının üstü --efor-izin ister.
+[codex.efor_tavani]
+"*" = "high"
+"gpt-6-astra" = "medium"
+[codex.zorunlu_efor]
+low = "medium"
+[codex.takma_adlar]
+sol = "gpt-6.2-sol"
+guclu = "gpt-6-astra"
+astra = "gpt-6-astra"
+terra = "gpt-6.1-terra"
+ucuz = "gpt-6-luna"
+luna = "gpt-6-luna"
+
+[maske]
+bulucu = "haiku"
+bulucu_model = "haiku"
+bulucu_zaman_asimi = 90
+acik = true
+turler = ["telefon", "tckn", "ogrno", "kisi", "adres", "konum", "hesap"]
+korunan_adlar = ["Deniz"]
+kisi_listesi = "~/.local/state/atlas/ajan/kisiler.txt"
